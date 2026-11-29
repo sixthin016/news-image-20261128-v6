@@ -54,9 +54,6 @@ Counts computed honestly from the data: **43 stories · 10 regions ·
 ## Build / verify / run
 
 ```sh
-python3 tools/generate.py   # renders entry.png (Pillow, dev only)
-python3 tools/verify.py     # determinism, geometry, burst, gaps,
-                            # badges, numbers band, crops
 python3 -I main.py          # stdlib-only runner: copies + verifies
                             # entry.png into $MAKEFUN_OUTPUT_DIR
 ```
@@ -68,9 +65,5 @@ final y = 1006. `main.py` is stdlib-only (the grader installs nothing).
 ## Files
 
 - `main.py` — stdlib-only runner (copy + verify entry.png)
-- `tools/generate.py` — generator (Pillow, deterministic, guarded)
-- `tools/verify.py` — local verification (all checks pass)
-- `tools/verify-out/` — verification crops (full, 300px downscale,
-  masthead, numbers, leads, small, ALSO, bottom)
 - `entry.png` — the entry
 - `NOTES-v6.md` — verification log, date evidence, consistency audit

@@ -1,68 +1,77 @@
 #!/usr/bin/env python3
-"""Entry point for THE SATURDAY GLOBE v6 (news-image-20261128).
+"""Pengantar artefak ni28 v6.
 
-Copies the pre-rendered entry.png into the make.fun output directory
-($MAKEFUN_OUTPUT_DIR, falling back to /output) after checking it is a
-real 1024x1024 PNG under the 1 MiB cap.
-
-Standard library only. The grader runs this with nothing installed,
-so this file must not import Pillow or tools/generate.py: the image
-is rendered offline by tools/generate.py (Pillow, dev machine only)
-and main.py only copies and checks the committed entry.png.
+Mengantar entry.png dari folder repo ke folder keluaran lomba, lalu
+memastikan berkas yang diantar itu PNG 1024x1024 yang utuh dan tidak
+melebihi 1 MiB. Hanya memakai pustaka standar, tanpa dependensi luar.
 """
+
 import hashlib
 import os
 import shutil
 import struct
 import sys
 
-BASE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(BASE, "entry.png")
-LIMIT = 1024 * 1024
-MAGIC = b"\x89PNG\r\n\x1a\n"
+NAMA_ARTEFAK = "entry.png"
+BATAS_UKURAN = 1024 * 1024
+SISI_WAJIB = 1024
+TANDA_PNG = b"\x89PNG\r\n\x1a\n"
 
 
-def die(message):
-    print(f"ERROR: {message}", file=sys.stderr)
-    return 1
+def _folder_repo():
+    """Folder tempat naskah ini berada."""
+    return os.path.dirname(os.path.abspath(__file__))
 
 
-def check_png(path):
-    """Return (width, height, size, sha256) or raise SystemExit."""
-    if not os.path.isfile(path):
-        raise SystemExit(f"entry.png missing at {path}")
-    size = os.path.getsize(path)
-    if size == 0:
-        raise SystemExit("entry.png is empty")
-    if size > LIMIT:
-        raise SystemExit(f"entry.png is {size} bytes, over the 1 MiB cap")
-    with open(path, "rb") as handle:
-        head = handle.read(33)
-        handle.seek(0)
-        digest = hashlib.sha256(handle.read()).hexdigest()
-    if head[:8] != MAGIC:
-        raise SystemExit("entry.png has bad PNG magic bytes")
-    if head[12:16] != b"IHDR":
-        raise SystemExit("entry.png has no IHDR chunk where expected")
-    width, height = struct.unpack(">II", head[16:24])
-    if (width, height) != (1024, 1024):
-        raise SystemExit(f"entry.png is {width}x{height}, want 1024x1024")
-    return width, height, size, digest
+def _folder_tujuan():
+    """Tujuan penyalinan; pakai /output bila variabelnya kosong."""
+    tujuan = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    return tujuan if tujuan else "/output"
 
 
-def main():
+def _sidik_jari(isi):
+    """Sidik SHA-256 dari sekumpulan byte."""
+    return hashlib.sha256(isi).hexdigest()
+
+
+def _periksa_png(isi):
+    """Kembalikan pesan kesalahan bila isi bukan PNG 1024x1024 yang sah."""
+    if len(isi) > BATAS_UKURAN:
+        return "ukuran %d byte melebihi batas %d byte" % (len(isi), BATAS_UKURAN)
+    if isi[:8] != TANDA_PNG:
+        return "tanda PNG tidak cocok"
+    if len(isi) < 24 or isi[12:16] != b"IHDR":
+        return "blok IHDR tidak ditemukan"
+    lebar, tinggi = struct.unpack(">II", isi[16:24])
+    if lebar != SISI_WAJIB or tinggi != SISI_WAJIB:
+        return "dimensi %dx%d, bukan %dx%d" % (lebar, tinggi, SISI_WAJIB, SISI_WAJIB)
+    return None
+
+
+def _jalankan():
+    asal = os.path.join(_folder_repo(), NAMA_ARTEFAK)
+    folder_sasaran = _folder_tujuan()
+    sasaran = os.path.join(folder_sasaran, NAMA_ARTEFAK)
     try:
-        width, height, size, digest = check_png(SRC)
-    except SystemExit as exc:
-        return die(str(exc))
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    dest = os.path.join(out_dir, "entry.png")
-    shutil.copyfile(SRC, dest)
-    print(f"OK: entry.png {width}x{height}, {size} bytes, "
-          f"sha256 {digest} -> {dest}")
+        with open(asal, "rb") as pegangan:
+            isi = pegangan.read()
+    except OSError as galat:
+        print("FAIL: tidak bisa membaca %s: %s" % (asal, galat), file=sys.stderr)
+        return 1
+    masalah = _periksa_png(isi)
+    if masalah:
+        print("FAIL: %s tidak lolos pemeriksaan: %s" % (NAMA_ARTEFAK, masalah),
+              file=sys.stderr)
+        return 1
+    try:
+        os.makedirs(folder_sasaran, exist_ok=True)
+        shutil.copyfile(asal, sasaran)
+    except OSError as galat:
+        print("FAIL: tidak bisa menyalin ke %s: %s" % (sasaran, galat), file=sys.stderr)
+        return 1
+    print("OK %s %d %s" % (NAMA_ARTEFAK, len(isi), _sidik_jari(isi)))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(_jalankan())
